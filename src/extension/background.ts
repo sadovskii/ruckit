@@ -3,11 +3,14 @@ import { runBlackListScriptsByUrl, runHideListCssScripts } from "./background-fu
 import { HideListStorage } from "./hide-list/hide-list-storage";
 import { BlackListStorage, migrateLegacyPhrasesIntoKeywordsAndPhrases } from "./black-list/black-list-storage";
 import { BlackListRestrictionType } from "src/app/settings/layout-content/black-list/black-list.models";
+import { migratePasswordResetDelay } from "./password-reset-delay-migration";
 
 const restrictedPage = 'https://www.youtube.com/-rp'
 
 // idempotent: moves existing users' legacy phrases list into the keywords and phrases list, no-op afterwards
 migrateLegacyPhrasesIntoKeywordsAndPhrases();
+// idempotent: turns the 1-minute reset delay saved by 1.1.15 for "1 hour" into 60 minutes
+migratePasswordResetDelay();
 
 
 chrome.runtime.onInstalled.addListener(async (details) => {

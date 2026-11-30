@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { expand, filter, map, Observable, of, switchMap, takeWhile, timer } from 'rxjs';
 import {
   DEFAULT_PASSWORD_RESET_DELAY_MINUTES,
+  LEGACY_ONE_HOUR_PASSWORD_RESET_DELAY,
   STORAGE_PASSWORD_ID,
   STORAGE_PASSWORD_RESET_DELAY_ID,
   STORAGE_PASSWORD_RESET_ENDS_AT_ID
@@ -60,9 +61,12 @@ export class PasswordResetService {
   }
 
   // the delay saved with the password; passwords saved before the reset feature have none
+  // the background script migrates the legacy value, but a device still on 1.1.15 can sync it back at any time
   getDelayMinutes(): Observable<number> {
     return this._chromeService.storageSyncGetItem(STORAGE_PASSWORD_RESET_DELAY_ID).pipe(
-      map(delayMinutes => delayMinutes ?? DEFAULT_PASSWORD_RESET_DELAY_MINUTES)
+      map(delayMinutes => delayMinutes === LEGACY_ONE_HOUR_PASSWORD_RESET_DELAY
+        ? 60
+        : delayMinutes ?? DEFAULT_PASSWORD_RESET_DELAY_MINUTES)
     );
   }
 

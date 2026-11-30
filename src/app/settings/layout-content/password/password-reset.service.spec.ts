@@ -68,6 +68,14 @@ describe('PasswordResetService', () => {
     expect(storage[STORAGE_PASSWORD_RESET_ENDS_AT_ID]).toBe(NOW + DEFAULT_PASSWORD_RESET_DELAY_MINUTES * MS_IN_MINUTE);
   });
 
+  it('start waits an hour for the 1 saved by 1.1.15 for "1 hour"', async () => {
+    storage[STORAGE_PASSWORD_RESET_DELAY_ID] = 1;
+
+    await firstValueFrom(service.start());
+
+    expect(storage[STORAGE_PASSWORD_RESET_ENDS_AT_ID]).toBe(NOW + 60 * MS_IN_MINUTE);
+  });
+
   it('cancel removes the end time and keeps the password', async () => {
     await firstValueFrom(service.start());
 

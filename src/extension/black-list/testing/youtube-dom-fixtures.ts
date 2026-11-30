@@ -43,7 +43,7 @@ export class YouTubeDom {
     }
 
     /** "Up next" sidebar item on the watch page (VideoPage). */
-    addWatchSidebarVideo(title: string): HTMLElement {
+    addWatchSidebarVideo(title: string, titleClass = 'ytLockupMetadataViewModelTitle'): HTMLElement {
         let section = this.root.querySelector('ytd-item-section-renderer') as HTMLElement | null;
 
         if (!section) {
@@ -53,7 +53,7 @@ export class YouTubeDom {
         const template = document.createElement('template');
         template.innerHTML = `
             <yt-lockup-view-model>
-                <span class="yt-lockup-metadata-view-model__title">  ${escapeHtml(title)}  </span>
+                <span class="${titleClass}">  ${escapeHtml(title)}  </span>
             </yt-lockup-view-model>`.trim();
         const item = template.content.firstElementChild as HTMLElement;
         section.appendChild(item);

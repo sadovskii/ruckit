@@ -1,6 +1,9 @@
 import { BlackListStorage } from "../../black-list-storage";
 import { TEMPLATE } from "../../button/black-list-button-templates";
 
+// YouTube renamed the class; the old name is kept for users who still get the old layout
+const UP_NEXT_TITLE = '.ytLockupMetadataViewModelTitle, .yt-lockup-metadata-view-model__title';
+
 export class VideoPage {
     constructor(public blackListStorage: BlackListStorage) {}
 
@@ -57,7 +60,7 @@ export class VideoPage {
             }
             
             if (this.blackListStorage.keywordsAndPhrasesIsTurnedOn) {
-                const videoTitle = contentItem.querySelector('.yt-lockup-metadata-view-model__title')?.textContent?.trim();
+                const videoTitle = contentItem.querySelector(UP_NEXT_TITLE)?.textContent?.trim();
 
                 if (this.blackListStorage.matchesKeywordOrPhrase(videoTitle)) {
                     contentItem.remove();

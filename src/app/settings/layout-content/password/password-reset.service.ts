@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { expand, filter, map, Observable, of, switchMap, takeWhile, timer } from 'rxjs';
 import {
   DEFAULT_PASSWORD_RESET_DELAY_MINUTES,
+  LEGACY_ONE_HOUR_PASSWORD_RESET_DELAY,
   STORAGE_PASSWORD_ID,
   STORAGE_PASSWORD_RESET_DELAY_ID,
   STORAGE_PASSWORD_RESET_ENDS_AT_ID
@@ -19,7 +20,7 @@ const AFTER_END_MARGIN_MS = 50;
 export type PasswordResetState =
   | { status: 'none' }
   | { status: 'pending', endsAt: number, remainingMs: number }
-  // the delay is over and the password has just been removed
+  // the password has been removed, so there is nothing left to wait for
   | { status: 'completed' };
 
 // A reset is a delayed, cancellable removal of the password: "start" saves the end time,
@@ -39,10 +40,11 @@ export class PasswordResetService {
 
   // Emits every second until the reset is over: "pending" while waiting, "completed" once (and then ends).
   // Emits "none" every second when no reset is pending, so a reset started in another window shows up too.
+  // "completed" doesn't depend on who removed the password: watchExpiry or another window may have done it first.
   watchState(): Observable<PasswordResetState> {
     return timer(0, WATCH_INTERVAL_MS).pipe(
       switchMap(() => this.finalizeIfExpired()),
-      switchMap(isCompleted => isCompleted ? of<PasswordResetState>({ status: 'completed' }) : this.getState()),
+      switchMap(isCompleted => isCompleted ? of<PasswordResetState>({ status: 'completed' }) : this._getStateOrCompleted()),
       takeWhile(state => state.status !== 'completed', true)
     );
   }
@@ -60,9 +62,12 @@ export class PasswordResetService {
   }
 
   // the delay saved with the password; passwords saved before the reset feature have none
+  // the background script migrates the legacy value, but a device still on 1.1.15 can sync it back at any time
   getDelayMinutes(): Observable<number> {
     return this._chromeService.storageSyncGetItem(STORAGE_PASSWORD_RESET_DELAY_ID).pipe(
-      map(delayMinutes => delayMinutes ?? DEFAULT_PASSWORD_RESET_DELAY_MINUTES)
+      map(delayMinutes => delayMinutes === LEGACY_ONE_HOUR_PASSWORD_RESET_DELAY
+        ? 60
+        : delayMinutes ?? DEFAULT_PASSWORD_RESET_DELAY_MINUTES)
     );
   }
 
@@ -109,6 +114,20 @@ export class PasswordResetService {
             : IDLE_CHECK_INTERVAL_MS
         }))
       ))
+    );
+  }
+
+  // like getState, but "completed" when the password is already gone
+  private _getStateOrCompleted(): Observable<PasswordResetState> {
+    return this._chromeService.storageSyncGetItem(STORAGE_PASSWORD_ID).pipe(
+      switchMap(password => {
+        if (password) {
+          return this.getState();
+        }
+
+        this._globalService.setHasPassword$(false);
+        return of<PasswordResetState>({ status: 'completed' });
+      })
     );
   }
 

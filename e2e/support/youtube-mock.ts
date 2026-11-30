@@ -85,7 +85,7 @@ export function homeFeedPage(videos: Video[]): string {
 export function watchPage(video: Video, upNext: Video[] = []): string {
     const sidebar = upNext.map(item => `
         <yt-lockup-view-model data-e2e="video" data-title="${attr(item.title)}">
-            <span class="yt-lockup-metadata-view-model__title">${text(item.title)}</span>
+            <span class="ytLockupMetadataViewModelTitle">${text(item.title)}</span>
             <yt-content-metadata-view-model><span>${text(item.channel ?? DEFAULT_CHANNEL)}</span></yt-content-metadata-view-model>
         </yt-lockup-view-model>`).join('');
 

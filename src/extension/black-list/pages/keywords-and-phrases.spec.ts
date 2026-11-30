@@ -60,6 +60,11 @@ const SURFACES: Surface[] = [
         run: storage => new VideoPage(storage).blackListInjectAndRemoveElements(),
     },
     {
+        name: 'watch page sidebar (old title class)',
+        render: (dom, title) => isRemoved(dom.addWatchSidebarVideo(title, 'yt-lockup-metadata-view-model__title')),
+        run: storage => new VideoPage(storage).blackListInjectAndRemoveElements(),
+    },
+    {
         name: 'watch page redirect',
         singleVideo: true,
         render: (dom, title, fakeChrome) => { dom.setWatchPage(title); return isRedirected(fakeChrome); },

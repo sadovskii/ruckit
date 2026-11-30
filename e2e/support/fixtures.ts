@@ -8,6 +8,10 @@ import { YouTubeMock } from './youtube-mock';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const WORKER_START_TIMEOUT = 30_000;
+// a page load that never finishes must fail the test while there is still time to clean up and retry
+const NAVIGATION_TIMEOUT = 45_000;
+// limit for each step of closing a test tab: a tab stuck in a page load answers none of them
+const CLEANUP_STEP_TIMEOUT = 5_000;
 
 export interface ExtensionHandle {
     target: TargetName;
@@ -149,7 +153,17 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     // so your own tabs in an attached window stay untouched.
     page: async ({ extension }, use, testInfo) => {
         const before = new Set(extension.context.pages());
+        // ids of the test's tabs, read while they still answer, so a stuck tab can be closed by its id
+        const targetIds = new Map<Page, Promise<string | undefined>>();
+        const rememberTargetId = (opened: Page) => {
+            if (!targetIds.has(opened)) targetIds.set(opened, readTargetId(opened));
+        };
+        extension.context.on('page', rememberTargetId);
+
         const page = await extension.context.newPage();
+        rememberTargetId(page);
+        await targetIds.get(page);
+        page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT);
         // errors the extension doesn't show to the user (e.g. a refused storage write) only appear in the console
         const consoleErrors: string[] = [];
         page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
@@ -163,17 +177,19 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
             await testInfo.attach('console errors', { body: consoleErrors.join('\n'), contentType: 'text/plain' });
         }
 
+        extension.context.off('page', rememberTargetId);
+
         for (const openedPage of extension.context.pages()) {
             if (before.has(openedPage)) continue;
 
             if (testInfo.status !== testInfo.expectedStatus && !openedPage.isClosed()) {
-                const screenshot = await openedPage.screenshot().catch(() => undefined);
+                const screenshot = await withinCleanupTimeout(openedPage.screenshot({ timeout: CLEANUP_STEP_TIMEOUT }));
                 if (screenshot) {
                     await testInfo.attach(`page ${openedPage.url()}`, { body: screenshot, contentType: 'image/png' });
                 }
             }
 
-            await openedPage.close().catch(() => undefined);
+            await closeTab(openedPage, extension, targetIds.get(openedPage));
         }
     },
 
@@ -209,6 +225,49 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
 export { expect };
 
+/** Resolves to undefined when the promise fails or takes longer than CLEANUP_STEP_TIMEOUT. */
+async function withinCleanupTimeout<T>(promise: Promise<T>): Promise<T | undefined> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), CLEANUP_STEP_TIMEOUT); });
+
+    try {
+        return await Promise.race([promise.catch(() => undefined), timeout]);
+    }
+    finally {
+        clearTimeout(timer);
+    }
+}
+
+function readTargetId(page: Page): Promise<string | undefined> {
+    return withinCleanupTimeout((async () => {
+        const cdp = await page.context().newCDPSession(page);
+        const { targetInfo } = await cdp.send('Target.getTargetInfo');
+        await cdp.detach();
+
+        return targetInfo.targetId;
+    })());
+}
+
+/**
+ * Closes a test's tab. A tab stuck in a page load may not answer page.close(), and if it stays open Playwright can't
+ * attach to the window any more, which fails all the following tests. Such a tab is closed by the browser itself.
+ */
+async function closeTab(page: Page, extension: ExtensionHandle, targetId?: Promise<string | undefined>): Promise<void> {
+    const closed = await withinCleanupTimeout(page.close().then(() => true));
+    const { port } = TARGETS[extension.target];
+
+    if (closed || !port) return;
+
+    const id = await targetId;
+    const response = id
+        ? await fetch(`http://127.0.0.1:${port}/json/close/${id}`, { signal: AbortSignal.timeout(CLEANUP_STEP_TIMEOUT) }).catch(() => undefined)
+        : undefined;
+
+    console.log(response?.ok
+        ? 'e2e: a test tab was stuck, so the browser was told to close it'
+        : 'e2e: a stuck test tab could not be closed. Close it in the test window, otherwise the next tests cannot attach to it.');
+}
+
 interface Connection {
     extension: ExtensionHandle;
     close: () => Promise<void>;
@@ -222,11 +281,15 @@ interface Connection {
  */
 async function attachToOpenWindow(target: TargetName, config: Target): Promise<Connection> {
     const openHint = `Run "npm run e2e:open:${target}" (sign in there once) and keep that window open.`;
-    const browser = await chromium.connectOverCDP(`http://127.0.0.1:${config.port}`, { timeout: 10_000 }).catch(() => undefined);
+    const endpoint = `http://127.0.0.1:${config.port}`;
+    const browser = await chromium.connectOverCDP(endpoint, { timeout: 10_000 }).catch(async error => {
+        const isOpen = await fetch(`${endpoint}/json/version`, { signal: AbortSignal.timeout(2_000) })
+            .then(response => response.ok, () => false);
 
-    if (!browser) {
-        throw new Error(`The ${target} test window is not open. ${openHint}`);
-    }
+        throw new Error(isOpen
+            ? `The ${target} test window is open, but Playwright could not attach to it. A tab that never finishes loading can cause this: close it or restart the window. ${error}`
+            : `The ${target} test window is not open. ${openHint}`);
+    });
 
     const disconnect = async () => { await browser.close().catch(() => undefined); };
     const fail = async (message: string): Promise<never> => {

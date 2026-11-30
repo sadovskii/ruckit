@@ -1,3 +1,4 @@
+import type { Request } from '@playwright/test';
 import { test, expect } from '../../support/fixtures';
 import { TARGETS } from '../../support/targets';
 import { gotoSettings, openSection, section, sidebarItem, type Section } from '../../support/settings-page';
@@ -72,10 +73,24 @@ test.describe('settings: navigation', () => {
             ? /^https:\/\/microsoftedge\.microsoft\.com\/addons\/detail\/jlcgbbelbhaedigmbedelliiogfobpco/
             : /^https:\/\/chromewebstore\.google\.com\/detail\/[^/]+\/eakiedfceboebghgkpciddfaghpednlb\/reviews/;
 
-        const popupPromise = page.waitForEvent('popup');
-        await sidebarItem(page, 'feedback').click();
-        const popup = await popupPromise;
+        // Google redirects a browser without its cookies from the store to a consent page, so the URL the extension
+        // asks for is checked, not the one the tab ends up on. Only listen here: answering the request with
+        // route.fulfill() crashes Chrome, because the Chrome Web Store is a special site for it.
+        const context = page.context();
+        const requestedUrls: string[] = [];
+        const onRequest = (request: Request) => { if (request.isNavigationRequest()) requestedUrls.push(request.url()); };
+        context.on('request', onRequest);
 
-        await expect(popup).toHaveURL(expected);
+        try {
+            const popupPromise = page.waitForEvent('popup');
+            await sidebarItem(page, 'feedback').click();
+            await popupPromise;
+
+            await expect.poll(() => requestedUrls).toContainEqual(expect.stringMatching(expected));
+        }
+        finally {
+            // the context is shared by all tests of the worker
+            context.off('request', onRequest);
+        }
     });
 });

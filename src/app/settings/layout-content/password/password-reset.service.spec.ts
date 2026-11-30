@@ -145,6 +145,40 @@ describe('PasswordResetService', () => {
     subscription.unsubscribe();
   }));
 
+  // an open page runs both: whichever removes the password first, the dialog must still close
+  it('watchState completes when watchExpiry removed the password first', fakeAsync(() => {
+    storage[STORAGE_PASSWORD_RESET_ENDS_AT_ID] = Date.now() + 1_500;
+    const statuses: string[] = [];
+    let ended = false;
+    const expirySubscription = service.watchExpiry().subscribe();
+    const stateSubscription = service.watchState().subscribe({
+      next: state => statuses.push(state.status),
+      complete: () => ended = true
+    });
+
+    // watchExpiry wakes up at 1550 ms, between the checks of watchState at 1000 and 2000 ms
+    tick(1_600);
+    expect(storage).toEqual({});
+    tick(500);
+
+    expect(statuses).toEqual(['pending', 'pending', 'completed']);
+    expect(ended).toBeTrue();
+    expirySubscription.unsubscribe();
+    stateSubscription.unsubscribe();
+  }));
+
+  it('watchState completes and unlocks when the password was removed in another window', async () => {
+    delete storage[STORAGE_PASSWORD_ID];
+
+    expect(await lastValueFrom(service.watchState().pipe(take(1)))).toEqual({ status: 'completed' });
+    expect(globalService.getIsRestrictedValue()).toBeFalse();
+  });
+
+  it('watchState keeps watching while there is a password and no reset', async () => {
+    expect(await firstValueFrom(service.watchState())).toEqual({ status: 'none' });
+    expect(globalService.getIsRestrictedValue()).toBeTrue();
+  });
+
   it('watchState emits the remaining time of a pending reset', async () => {
     storage[STORAGE_PASSWORD_RESET_ENDS_AT_ID] = NOW + 90 * 1000;
 

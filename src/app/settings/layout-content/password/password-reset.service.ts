@@ -20,7 +20,7 @@ const AFTER_END_MARGIN_MS = 50;
 export type PasswordResetState =
   | { status: 'none' }
   | { status: 'pending', endsAt: number, remainingMs: number }
-  // the delay is over and the password has just been removed
+  // the password has been removed, so there is nothing left to wait for
   | { status: 'completed' };
 
 // A reset is a delayed, cancellable removal of the password: "start" saves the end time,
@@ -40,10 +40,11 @@ export class PasswordResetService {
 
   // Emits every second until the reset is over: "pending" while waiting, "completed" once (and then ends).
   // Emits "none" every second when no reset is pending, so a reset started in another window shows up too.
+  // "completed" doesn't depend on who removed the password: watchExpiry or another window may have done it first.
   watchState(): Observable<PasswordResetState> {
     return timer(0, WATCH_INTERVAL_MS).pipe(
       switchMap(() => this.finalizeIfExpired()),
-      switchMap(isCompleted => isCompleted ? of<PasswordResetState>({ status: 'completed' }) : this.getState()),
+      switchMap(isCompleted => isCompleted ? of<PasswordResetState>({ status: 'completed' }) : this._getStateOrCompleted()),
       takeWhile(state => state.status !== 'completed', true)
     );
   }
@@ -113,6 +114,20 @@ export class PasswordResetService {
             : IDLE_CHECK_INTERVAL_MS
         }))
       ))
+    );
+  }
+
+  // like getState, but "completed" when the password is already gone
+  private _getStateOrCompleted(): Observable<PasswordResetState> {
+    return this._chromeService.storageSyncGetItem(STORAGE_PASSWORD_ID).pipe(
+      switchMap(password => {
+        if (password) {
+          return this.getState();
+        }
+
+        this._globalService.setHasPassword$(false);
+        return of<PasswordResetState>({ status: 'completed' });
+      })
     );
   }
 

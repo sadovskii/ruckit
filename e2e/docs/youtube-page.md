@@ -84,7 +84,7 @@ Content scripts follow storage changes live (`chrome.storage.onChanged`).
 |---|---|---|---|
 | YT-KW-01 | Keyword in a **search result** title | result removed | E2E:youtube/black-list, mocked, UNIT |
 | YT-KW-02 | Keyword in a **home feed** title | item removed (⚠ only while the channels list is on, see YT-KW-E01) | E2E:youtube/black-list, mocked, UNIT |
-| YT-KW-03 | Keyword in an **"up next"** title | item removed | E2E:youtube/black-list ⚠ fails today (YT-BUG-01), mocked, UNIT |
+| YT-KW-03 | Keyword in an **"up next"** title | item removed | E2E:youtube/black-list, mocked, UNIT |
 | YT-KW-04 | Keyword in the **opened video** title | redirect to `/-rp` | E2E:youtube/black-list, mocked, UNIT |
 | YT-KW-05 | Keyword in a **channel name** (channel page) | redirect to `/-rp` | UNIT, mocked/youtube-page |
 | YT-KW-06 | Phrase (item with spaces) in a title (search / feed / up next / opened video / channel name) | same as keywords | E2E:youtube/black-list (search), mocked, UNIT |
@@ -188,9 +188,7 @@ Content scripts follow storage changes live (`chrome.storage.onChanged`).
 
 ## 8. Known bugs found by the e2e tests
 
-| ID | Bug | Where | Found by |
-|---|---|---|---|
-| YT-BUG-01 | Keywords and phrases don't hide **"up next"** videos: YouTube renamed the title class `.yt-lockup-metadata-view-model__title` → `.ytLockupMetadataViewModelTitle` | `pages/video-page/video-page.ts` | E2E:youtube/black-list, youtube-layout (watch page) |
+None open.
 
 ## 9. Suggested next tests (by value)
 

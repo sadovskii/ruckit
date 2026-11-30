@@ -49,7 +49,7 @@ export function formatRemainingTime(remainingMs: number, units: RemainingTimeUni
 }
 
 const DELAY_LABEL_KEYS: Record<number, string> = {
-  1: 'password_reset_delay_1_hour',
+  60: 'password_reset_delay_1_hour',
   240: 'password_reset_delay_4_hours',
   1440: 'password_reset_delay_1_day'
 };

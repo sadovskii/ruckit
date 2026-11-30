@@ -166,7 +166,7 @@ Groups and options: **General** (Hide Shorts), **Home Feed** (Suggested Videos G
 | ST-RS-06 | Open the dialog during a pending reset, then "Cancel reset" | countdown shown; cancel removes the end time, password stays | E2E:settings/password-reset |
 | ST-RS-07 | Right password during a pending reset | end time removed, password stays | E2E:settings/password-reset |
 | ST-RS-08 | A reset ended while the page was closed | password removed when the page opens | E2E:settings/password-reset |
-| ST-RS-09 | The reset ends while the dialog is open | dialog closes, password removed | E2E:settings/password-reset |
+| ST-RS-09 | The reset ends while the dialog is open (the page's own check or another window may remove the password first) | dialog closes, password removed | E2E:settings/password-reset, UNIT |
 | ST-RS-10 | Turn "Password request" off during a pending reset | password, delay and end time all removed | E2E:settings/password-reset |
 
 ### Password lock (restrictions)

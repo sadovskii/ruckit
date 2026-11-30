@@ -37,7 +37,7 @@ const WATCH_PAGE: SelectorCheck[] = [
     { selector: 'ytd-watch-metadata ytd-video-owner-renderer ytd-channel-name yt-formatted-string a', usedBy: 'video-page-redirect.ts (channel name)' },
     { selector: '#owner ytd-video-owner-renderer #upload-info #channel-name #text-container a', usedBy: 'pages/video-page/video-page.ts (button next to the channel)' },
     { selector: 'ytd-item-section-renderer yt-lockup-view-model', usedBy: 'video-page.ts ("up next" items)' },
-    { selector: 'ytd-item-section-renderer yt-lockup-view-model .yt-lockup-metadata-view-model__title', usedBy: 'video-page.ts ("up next" title for keywords/phrases)' },
+    { selector: 'ytd-item-section-renderer yt-lockup-view-model :is(.ytLockupMetadataViewModelTitle, .yt-lockup-metadata-view-model__title)', usedBy: 'video-page.ts ("up next" title for keywords/phrases)' },
     { selector: 'ytd-item-section-renderer yt-lockup-view-model yt-content-metadata-view-model span', usedBy: 'video-page.ts ("up next" channel name)' },
     { selector: 'ytd-watch-next-secondary-results-renderer', usedBy: 'styles/hide-list/watch-page-up-next-sidebar.css' },
 ];

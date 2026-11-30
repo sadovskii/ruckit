@@ -4,3 +4,13 @@ ytd-moving-thumbnail-renderer,
 animated-thumbnail-overlay-view-model {
     display: none !important;
 }
+
+/*
+ * YouTube wraps the preview in a global hit-box that overlays the thumbnail.
+ * Hiding ytd-video-preview leaves this empty box on top: it steals :hover from
+ * the thumbnail (so the blackout never lifts) and swallows clicks on the link.
+ */
+[data-ytd-video-preview-hit-box],
+ytd-video-preview-loader {
+    pointer-events: none !important;
+}
